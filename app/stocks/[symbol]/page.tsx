@@ -5,11 +5,13 @@ import { cn } from "../../lib/utils";
 import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
-import { Loader2, Plus, ArrowUpRight, ArrowDownRight, FileText, Download, Activity, Globe, ChevronDown, ChevronUp, Brain, Cpu, Database } from "lucide-react";
+import { Loader2, Plus, ArrowUpRight, ArrowDownRight, FileText, Download, Activity, Globe, ChevronDown, ChevronUp, Brain, Cpu, Database, AlertTriangle } from "lucide-react";
 import { useMarketSearch } from "@/app/hooks/useMarketSearch";
 import { useMarketQuote } from "@/app/hooks/useMarketQuote";
 import { useHistoricalData } from "@/app/hooks/useHistoricalData";
 import { useResearchIntelligence } from "@/app/hooks/useResearchIntelligence";
+import ForecastChart from "./_components/ForecastChart";
+import PricePathChart from "./_components/PricePathChart";
 import dynamic from "next/dynamic";
 
 const PriceChart = dynamic(() => import("@/components/charts/PriceChart"), {
@@ -282,119 +284,122 @@ function MetricRow({ label, value, prefix = "" }: { label: string; value: any; p
   );
 }
 
+function normalizeForecastResponse(data: any) {
+  if (!data || !data.success) return null;
+  
+  const m = data.market_context?.AVAILABLE || {};
+  const t = data.technical_context || {};
+  const synth = data.models?.llmSynthesis || {};
+  const f = synth.forecast || {};
+  const meta = data.forecast_metadata || {};
+  
+  const extractDay = (dayObj: any, dayIndex: number) => {
+     if (!dayObj || !dayObj.date) return null;
+     return {
+       dayIndex,
+       date: dayObj.date,
+       direction: dayObj.direction,
+       bull: (dayObj.probabilities?.bull_case || 0) * 100,
+       neutral: (dayObj.probabilities?.neutral_case || 0) * 100,
+       bear: (dayObj.probabilities?.bear_case || 0) * 100,
+       expected_price: dayObj.expected_price,
+       expected_return_percent: (dayObj.expected_return_percent || 0) * 100,
+       confidence: (dayObj.confidence || 0) * 100,
+       key_drivers: dayObj.key_drivers || [],
+       risk_flags: dayObj.risk_flags || [],
+       scenarios: dayObj.scenarios || {}
+     };
+  };
+
+  const forecastDays = [
+    extractDay(f.day_1, 1),
+    extractDay(f.day_2, 2),
+    extractDay(f.day_3, 3)
+  ].filter(Boolean);
+
+  return {
+    symbol: data.symbol,
+    currentPrice: t.currentPrice || m.previousClose,
+    volume: m.volume,
+    volatility: t.volatility,
+    returns30d: null, 
+    technicals: t,
+    market: m,
+    asOf: synth.asOf || meta.reference_date,
+    generatedAt: meta.forecast_generated_at,
+    referencePrice: meta.reference_price,
+    forecastDays,
+    pipelineStatus: data.pipelineStatus || {}
+  };
+}
+
 function ResearchIntelligenceSection({ symbol, companyName, currentPrice, data, isLoading }: any) {
   const [showJson, setShowJson] = React.useState(false);
 
-  useEffect(() => {
-    if (data) {
-      console.log("[Research] API response", data);
-      console.log("[Research] Forecast", data.forecast);
-      console.log("[Research] Pipeline status", data.pipelineStatus);
-    }
-  }, [data]);
-
   if (isLoading) {
     return (
-      <div className="mt-12 p-12 border border-[var(--border)] bg-[var(--surface-solid)] rounded-md flex flex-col items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-[var(--info)] mb-4" />
-        <span className="font-mono text-[12px] text-[var(--text-secondary)]">INITIALIZING RESEARCH PIPELINE...</span>
+      <div className="mt-12 space-y-6 animate-pulse">
+        <div className="bg-[var(--surface-solid)] border border-[var(--border)] rounded-md p-6 shadow-sm">
+          <div className="h-8 w-64 bg-[var(--surface-muted)] rounded mb-4"></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+             <div className="h-32 bg-[var(--surface-muted)] rounded"></div>
+             <div className="h-32 bg-[var(--surface-muted)] rounded"></div>
+          </div>
+          <div className="h-64 bg-[var(--surface-muted)] rounded"></div>
+        </div>
       </div>
     );
   }
 
-  if (!data) return null;
-
-  const { success, status, pipelineStatus, market, news, technicals, forecast } = data;
-  
-  // Pipeline active stages
-  const hasMarket = pipelineStatus?.market?.status === 'ready';
-  const hasHistory = pipelineStatus?.ohlcv?.status === 'ready';
-  const hasTechnicals = pipelineStatus?.technicals?.status === 'ready';
-  const hasNews = pipelineStatus?.news?.status === 'ready' || pipelineStatus?.news?.status === 'partial';
-  const hasSentiment = pipelineStatus?.sentiment?.status === 'ready';
-  const hasForecast = forecast && forecast.daily && forecast.daily.length > 0;
-
-  const renderPipeline = () => (
-    <div className="mb-8 mt-4">
-      <h3 className="font-mono text-[11px] font-bold text-[var(--text-secondary)] mb-4 uppercase tracking-widest text-center">Inference Pipeline</h3>
-      <div className="flex items-center justify-center gap-1 sm:gap-2 overflow-x-auto hide-scroll pb-2">
-        <PipelineNode label="MARKET DATA" active={hasMarket} />
-        <PipelineArrow />
-        <PipelineNode label="HISTORICAL OHLCV" active={hasHistory} />
-        <PipelineArrow />
-        <PipelineNode label="TECHNICALS" active={hasTechnicals} />
-        <PipelineArrow />
-        <PipelineNode label="30D NEWS" active={hasNews} />
-        <PipelineArrow />
-        <PipelineNode label="SENTIMENT/INTENT" active={hasSentiment} />
-        <PipelineArrow />
-        <PipelineNode label="FORECAST" active={!!hasForecast} />
-      </div>
-    </div>
-  );
-
-  if (success === false && status === "insufficient_input_data") {
+  if (data?.success === false || data?.status === "forecast_unavailable") {
     return (
       <div className="mt-12 space-y-6">
-        <div className="bg-[var(--surface-solid)] border border-[var(--border)] rounded-md p-6 shadow-sm">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-[var(--border)] pb-4 mb-4">
-            <div>
-              <h2 className="font-sans text-xl font-bold text-[var(--text-primary)] flex items-center gap-2 tracking-tight uppercase">
-                <Brain className="w-5 h-5 text-[var(--warning)]" />
-                RESEARCH INTELLIGENCE (UNAVAILABLE)
-              </h2>
-            </div>
-          </div>
-          {renderPipeline()}
-          <div className="p-6 bg-[var(--surface-muted)] border border-[var(--border)] rounded-md flex flex-col items-center justify-center text-center">
-             <span className="text-[var(--warning)] font-bold text-lg mb-2">Forecast unavailable — insufficient model input data</span>
-             <p className="text-[var(--text-secondary)] text-sm">The machine learning pipeline requires all upstream data stages to be successfully populated before generating a forecast. Please check the pipeline status above for missing components.</p>
-          </div>
-          {/* JSON Output */}
-          <div className="mt-6 border border-[var(--border)] rounded-md overflow-hidden">
-            <button 
-              onClick={() => setShowJson(!showJson)}
-              className="w-full flex items-center justify-between p-3 bg-[var(--surface-muted)] hover:bg-[var(--surface)] transition text-[12px] font-mono font-bold text-[var(--text-primary)] uppercase tracking-wider"
-            >
-              <span className="flex items-center gap-2"><Cpu className="w-4 h-4"/> View Model Output</span>
-              {showJson ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
-            {showJson && (
-              <div className="p-4 bg-[var(--bg-primary)] border-t border-[var(--border)] overflow-x-auto max-h-[400px]">
-                <pre className="font-mono text-[11px] text-[var(--text-secondary)]">
-                  {JSON.stringify(data, null, 2)}
-                </pre>
-              </div>
-            )}
+        <div className="bg-[var(--surface-solid)] border border-[var(--border)] rounded-md p-6 shadow-sm flex flex-col items-center justify-center text-center">
+          <h2 className="font-sans text-xl font-bold text-[var(--text-primary)] flex items-center gap-2 tracking-tight uppercase mb-2">
+            <Brain className="w-5 h-5 text-[var(--warning)]" />
+            FORECAST UNAVAILABLE
+          </h2>
+          <p className="text-[var(--text-secondary)] text-sm mb-4">
+            No validated forecast is currently available for {symbol}.
+          </p>
+          <div className="font-mono text-[10px] text-[var(--text-secondary)] uppercase">
+            Data availability requires completion of server-side inference pipeline.
           </div>
         </div>
       </div>
     );
   }
 
-  // Safe extraction
-  const daily = forecast?.daily || [];
+  const norm = normalizeForecastResponse(data);
+  if (!norm) return null;
+
+  const day1 = norm.forecastDays[0];
+  const day3 = norm.forecastDays[norm.forecastDays.length - 1];
   
-  // Interpretation
-  let interpretation = "Insufficient data for interpretation.";
-  if (hasForecast && daily.length > 0) {
-     const day1 = daily[0];
-     const highestProbObj = [
-       { label: "bull", prob: day1.bull?.probability || 0 },
-       { label: "neutral", prob: day1.neutral?.probability || 0 },
-       { label: "bear", prob: day1.bear?.probability || 0 }
-     ].reduce((prev, current) => (prev.prob > current.prob) ? prev : current, { label: "", prob: 0 });
-     
-     const expectedMove = currentPrice && day1.expectedTarget ? (((day1.expectedTarget - currentPrice) / currentPrice) * 100) : 0;
-     const dir = expectedMove > 0 ? "above" : "below";
-     
-     interpretation = `For the D+1 horizon, the model currently assigns the highest probability (${Math.round(highestProbObj.prob * 100)}%) to the ${highestProbObj.label.charAt(0).toUpperCase() + highestProbObj.label.slice(1)} scenario. The expected target of $${day1.expectedTarget?.toFixed(2)} is ${dir} the current market price (implied move of ${expectedMove.toFixed(2)}%). The confidence level of ${day1.confidence ? (day1.confidence * 100).toFixed(0) : "unknown"}% indicates the strength of the model signal given current market conditions.`;
-  }
+  // Format dates
+  const formatAsOf = norm.asOf ? new Date(norm.asOf).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "-";
+  const formatGenerated = norm.generatedAt ? new Date(norm.generatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "-";
+
+  // Aggregate Risk Flags
+  const allRiskFlags = Array.from(new Set(norm.forecastDays.flatMap((d: any) => d.risk_flags)));
 
   return (
     <div className="mt-12 space-y-6">
+      {allRiskFlags.length > 0 && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-md p-4 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+          <div>
+            <h4 className="text-amber-500 font-bold text-sm uppercase tracking-wider mb-1">Risk Alert</h4>
+            <ul className="list-disc list-inside text-[13px] text-amber-500/90">
+              {allRiskFlags.map((flag: any, i) => <li key={i}>{flag}</li>)}
+            </ul>
+          </div>
+        </div>
+      )}
+
       <div className="bg-[var(--surface-solid)] border border-[var(--border)] rounded-md p-6 shadow-sm">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-[var(--border)] pb-4 mb-4">
+        {/* KPI Row */}
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 border-b border-[var(--border)] pb-6 mb-6">
            <div>
              <h2 className="font-sans text-xl font-bold text-[var(--text-primary)] flex items-center gap-2 tracking-tight uppercase">
                <Brain className="w-5 h-5 text-[var(--info)]" />
@@ -404,107 +409,88 @@ function ResearchIntelligenceSection({ symbol, companyName, currentPrice, data, 
                {symbol} · {companyName}
              </div>
            </div>
+           
+           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-x-6 gap-y-4 w-full lg:w-auto flex-grow justify-end">
+             <FactItem label="Current Price" value={norm.currentPrice ? `$${norm.currentPrice.toFixed(2)}` : "-"} />
+             <FactItem label="Expected Day 3" value={day3?.expected_price ? `$${day3.expected_price.toFixed(2)}` : "-"} />
+             <FactItem label="Expected Return" value={day3?.expected_return_percent ? `${day3.expected_return_percent > 0 ? '+' : ''}${day3.expected_return_percent.toFixed(2)}%` : "-"} />
+             <FactItem label="Direction" value={day3?.direction || "-"} />
+             <FactItem label="Confidence" value={day3?.confidence ? `${day3.confidence.toFixed(0)}%` : "-"} />
+             <div>
+                <span className="block font-mono text-[10px] font-bold text-[var(--text-secondary)] uppercase tracking-widest mb-1">Generated</span>
+                <span className="block font-sans text-[12px] font-semibold text-[var(--text-primary)] leading-tight">{formatGenerated}</span>
+                <span className="block font-mono text-[9px] text-[var(--text-secondary)] leading-tight">As-of: {formatAsOf}</span>
+             </div>
+           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-b border-[var(--border)] pb-6 mb-6">
+        {/* Probability Summary */}
+        {day1 && (
+          <div className="grid grid-cols-3 gap-4 mb-6">
+            <div className="bg-[var(--surface-muted)] border border-[var(--border)] rounded-md p-4 text-center">
+               <div className="font-mono text-[11px] font-bold text-[var(--positive)] uppercase tracking-widest mb-1">Bull</div>
+               <div className="font-sans text-2xl font-bold text-[var(--text-primary)]">{day1.bull.toFixed(0)}%</div>
+            </div>
+            <div className="bg-[var(--surface-muted)] border border-[var(--border)] rounded-md p-4 text-center">
+               <div className="font-mono text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-widest mb-1">Neutral</div>
+               <div className="font-sans text-2xl font-bold text-[var(--text-primary)]">{day1.neutral.toFixed(0)}%</div>
+            </div>
+            <div className="bg-[var(--surface-muted)] border border-[var(--border)] rounded-md p-4 text-center">
+               <div className="font-mono text-[11px] font-bold text-[var(--negative)] uppercase tracking-widest mb-1">Bear</div>
+               <div className="font-sans text-2xl font-bold text-[var(--text-primary)]">{day1.bear.toFixed(0)}%</div>
+            </div>
+          </div>
+        )}
+
+        {/* Main Charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+           <div className="h-[350px]">
+              <ForecastChart forecastData={norm.forecastDays} />
+           </div>
+           <div className="h-[350px]">
+              <PricePathChart forecastData={norm.forecastDays} referencePrice={norm.referencePrice} />
+           </div>
+        </div>
+
+        {/* Scenario Matrix */}
+        {day1 && (
+        <div className="mb-6">
+          <h3 className="font-mono text-[11px] font-bold text-[var(--text-secondary)] mb-4 uppercase tracking-widest">
+            Scenario Matrix (Day 1)
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <ScenarioCard title="Bull Case" target={day1.scenarios?.bull?.target} drivers={day1.scenarios?.bull?.drivers} colorClass="border-[var(--positive)]" titleClass="text-[var(--positive)]" />
+            <ScenarioCard title="Base Case" target={day1.scenarios?.base?.target} drivers={day1.scenarios?.base?.drivers} colorClass="border-[var(--info)]" titleClass="text-[var(--text-primary)]" />
+            <ScenarioCard title="Bear Case" target={day1.scenarios?.bear?.target} drivers={day1.scenarios?.bear?.drivers} colorClass="border-[var(--negative)]" titleClass="text-[var(--negative)]" />
+          </div>
+        </div>
+        )}
+
+        {/* Technical & Market State */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-[var(--border)] pt-6 mb-6">
           <div>
              <h3 className="font-mono text-[11px] font-bold text-[var(--text-secondary)] mb-3 uppercase tracking-widest">Market State</h3>
              <div className="grid grid-cols-2 gap-4">
-               <FactItem label="Current Price" value={currentPrice ? `$${currentPrice.toFixed(2)}` : "-"} />
-               <FactItem label="30D Return" value={technicals?.returns_30d ? `${(technicals.returns_30d * 100).toFixed(2)}%` : "-"} />
-               <FactItem label="Volume" value={market?.volume || "-"} />
-               <FactItem label="Volatility (30D)" value={technicals?.volatility ? `${(technicals.volatility * 100).toFixed(2)}%` : "-"} />
+               <FactItem label="Volume" value={norm.volume ? new Intl.NumberFormat('en-US').format(norm.volume) : "-"} />
+               <FactItem label="Volatility" value={norm.volatility ? `${(norm.volatility * 100).toFixed(2)}%` : "-"} />
              </div>
           </div>
-          
           <div>
              <h3 className="font-mono text-[11px] font-bold text-[var(--text-secondary)] mb-3 uppercase tracking-widest">Technical State</h3>
              <div className="grid grid-cols-2 gap-4">
-               {technicals ? Object.entries(technicals).slice(0, 4).map(([k, v]: any) => {
-                 if (k === 'overall_regime') return null;
-                 return <FactItem key={k} label={k.replace(/_/g, ' ')} value={typeof v === "number" ? v.toFixed(2) : v} truncate />;
-               }) : (
-                 <span className="text-[13px] text-[var(--text-secondary)]">No technical data available</span>
+               {norm.technicals && Object.keys(norm.technicals).length > 0 ? (
+                 <>
+                   <FactItem label="SMA 20" value={norm.technicals.sma20 ? `$${norm.technicals.sma20}` : "-"} />
+                   <FactItem label="SMA 50" value={norm.technicals.sma50 ? `$${norm.technicals.sma50}` : "-"} />
+                   <FactItem label="RSI 14" value={norm.technicals.rsi14 ? `${norm.technicals.rsi14}` : "-"} />
+                   <FactItem label="MACD Line" value={norm.technicals.macd?.macdLine ? `${norm.technicals.macd.macdLine}` : "-"} />
+                 </>
+               ) : (
+                 <span className="text-[13px] text-[var(--text-secondary)] col-span-2">No technical data available</span>
                )}
              </div>
           </div>
         </div>
-
-        {data.sentiment && (
-        <div className="border border-[var(--border)] rounded-md bg-[var(--surface-muted)] p-5 mb-6">
-           <h3 className="font-mono text-[11px] font-bold text-[var(--text-secondary)] mb-4 uppercase tracking-widest flex items-center gap-2">
-             <Globe className="w-4 h-4" /> NEWS & NARRATIVE INTELLIGENCE
-           </h3>
-           <div className="grid grid-cols-4 gap-4 mb-4">
-             <div>
-               <span className="block font-mono text-[10px] text-[var(--text-secondary)] uppercase">Sentiment</span>
-               <span className={cn("font-bold text-[16px]", data.sentiment.averageScore > 0 ? "text-[var(--positive)]" : data.sentiment.averageScore < 0 ? "text-[var(--negative)]" : "text-[var(--text-primary)]")}>
-                 {data.sentiment.averageScore?.toFixed(2) || "0.0"}
-               </span>
-             </div>
-             <div>
-               <span className="block font-mono text-[10px] text-[var(--text-secondary)] uppercase">Articles (30D)</span>
-               <span className="font-bold text-[16px] text-[var(--text-primary)] uppercase">{data.sentiment.articleCount || 0}</span>
-             </div>
-             <div>
-               <span className="block font-mono text-[10px] text-[var(--text-secondary)] uppercase">Verdict</span>
-               <span className="font-bold text-[16px] text-[var(--text-primary)] uppercase">{data.sentiment.overallVerdict || "-"}</span>
-             </div>
-             <div>
-               <span className="block font-mono text-[10px] text-[var(--text-secondary)] uppercase">Avg Impact</span>
-               <span className="font-bold text-[16px] text-[var(--text-primary)] uppercase">{data.sentiment.averageImpact?.toFixed(2) || "-"}</span>
-             </div>
-           </div>
-        </div>
-        )}
-
-        {renderPipeline()}
-
-        {hasForecast && (
-        <div className="mb-6">
-          <h3 className="font-mono text-[11px] font-bold text-[var(--text-secondary)] mb-4 uppercase tracking-widest">
-            Probabilistic Price Scenarios (3-Day Horizon)
-          </h3>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {daily.map((day: any) => {
-              return (
-                <div key={day.horizonDay} className="border border-[var(--border)] rounded-md p-5 bg-[var(--surface-solid)] flex flex-col">
-                  <div className="flex justify-between items-center mb-4 border-b border-[var(--border)] pb-2">
-                     <span className="font-mono text-[12px] font-bold text-[var(--text-primary)] uppercase">Day +{day.horizonDay}</span>
-                     <span className="font-mono text-[10px] text-[var(--text-secondary)]">{day.date}</span>
-                  </div>
-                  
-                  <div className="space-y-3 mb-4 flex-grow">
-                    <ScenarioBar label="BULL" scenario={day.bull} currentPrice={currentPrice} color="bg-[var(--positive)]" textColor="text-[var(--positive)]" />
-                    <ScenarioBar label="NEUTRAL" scenario={day.neutral} currentPrice={currentPrice} color="bg-[var(--info)]" textColor="text-[var(--info)]" />
-                    <ScenarioBar label="BEAR" scenario={day.bear} currentPrice={currentPrice} color="bg-[var(--negative)]" textColor="text-[var(--negative)]" />
-                  </div>
-                  
-                  <div className="border-t border-[var(--border)] border-dashed pt-3 mt-auto">
-                     <div className="flex justify-between items-end mb-1">
-                       <span className="font-mono text-[10px] text-[var(--text-secondary)] uppercase">Expected Target</span>
-                       <span className="font-sans text-xl font-bold text-[var(--text-primary)]">${day.expectedTarget?.toFixed(2)}</span>
-                     </div>
-                     <div className="flex justify-between items-end">
-                       <span className="font-mono text-[10px] text-[var(--text-secondary)] uppercase">Confidence</span>
-                       <span className="font-mono text-[12px] font-bold text-[var(--info)]">{day.confidence ? `${(day.confidence * 100).toFixed(0)}%` : "-"}</span>
-                     </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        )}
-
-        {hasForecast && (
-        <div className="border border-[var(--border)] rounded-md bg-[var(--surface-muted)] p-5 mb-4">
-           <h3 className="font-mono text-[11px] font-bold text-[var(--text-secondary)] mb-2 uppercase tracking-widest">Research Interpretation</h3>
-           <p className="font-sans text-[13px] text-[var(--text-primary)] leading-relaxed">
-             {interpretation}
-           </p>
-        </div>
-        )}
 
         <div className="mt-6 border border-[var(--border)] rounded-md overflow-hidden">
           <button 
@@ -528,37 +514,22 @@ function ResearchIntelligenceSection({ symbol, companyName, currentPrice, data, 
   );
 }
 
-
-function PipelineNode({ label, active }: { label: string, active: boolean }) {
+function ScenarioCard({ title, target, drivers, colorClass, titleClass }: any) {
   return (
-    <div className={cn("px-2 py-1.5 sm:px-3 rounded-md border font-mono text-[9px] sm:text-[10px] font-bold shrink-0 flex items-center justify-center text-center", active ? "bg-[var(--info)]/10 border-[var(--info)]/30 text-[var(--info)]" : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)]")}>
-      {label}
-    </div>
-  )
-}
-
-function PipelineArrow() {
-  return <div className="w-2 sm:w-4 h-[1px] bg-[var(--border)] shrink-0" />;
-}
-
-function ScenarioBar({ label, scenario, currentPrice, color, textColor }: { label: string, scenario: any, currentPrice: number, color: string, textColor: string }) {
-  if (!scenario) return null;
-  const prob = scenario.probability ? Math.round(scenario.probability * 100) : 0;
-  const target = scenario.targetPrice;
-  const move = currentPrice && target ? (((target - currentPrice) / currentPrice) * 100).toFixed(1) : null;
-  
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex justify-between font-mono text-[12px]">
-        <span className={cn("font-bold uppercase", textColor)}>{label}</span>
-        <div className="flex gap-2 sm:gap-4">
-          <span className="text-[var(--text-primary)] font-bold">{prob}%</span>
-          <span className="text-[var(--text-secondary)] w-[50px] sm:w-[60px] text-right">{target ? `$${target.toFixed(2)}` : "-"}</span>
-          <span className="text-[var(--text-secondary)] w-[40px] sm:w-[50px] text-right text-[10px] pt-[2px]">{move ? (parseFloat(move) > 0 ? `+${move}%` : `${move}%`) : ""}</span>
-        </div>
+    <div className={`border-l-4 bg-[var(--surface-muted)] border-t border-r border-b rounded-r-md p-4 shadow-sm ${colorClass} border-t-[var(--border)] border-r-[var(--border)] border-b-[var(--border)]`}>
+      <div className="flex justify-between items-center mb-3">
+        <h4 className={`font-bold font-mono text-[12px] uppercase ${titleClass}`}>{title}</h4>
+        <span className="font-sans font-bold text-[var(--text-primary)]">{target ? `$${target.toFixed(2)}` : "-"}</span>
       </div>
-      <div className="w-full bg-[var(--surface)] rounded-full h-1.5 overflow-hidden">
-        <div className={cn("h-full", color)} style={{ width: `${prob}%` }} />
+      <div className="space-y-2">
+        <div className="text-[10px] font-mono text-[var(--text-secondary)] uppercase tracking-widest">Key Drivers</div>
+        {drivers && drivers.length > 0 ? (
+          <ul className="list-disc list-inside text-[12px] text-[var(--text-primary)] space-y-1">
+            {drivers.map((d: string, i: number) => <li key={i} className="truncate" title={d}>{d}</li>)}
+          </ul>
+        ) : (
+          <div className="text-[12px] text-[var(--text-secondary)] italic">No specific drivers listed.</div>
+        )}
       </div>
     </div>
   );
