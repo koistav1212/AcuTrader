@@ -2,15 +2,7 @@
 
 import React from "react";
 
-const STAGE_LABELS = [
-  "RAW SIGNAL",
-  "SIGNAL DECOMPOSITION",
-  "QUANTITATIVE MEASUREMENT",
-  "CORRELATION DETECTED",
-  "MULTI-SOURCE SYNTHESIS",
-  "STRUCTURED RESEARCH",
-  "INVESTMENT THESIS",
-];
+const STAGE_LABELS = ["PROBLEM STATEMENT", "AGENTS AT WORK", "SYSTEM ARCHITECTURE"];
 
 interface ResearchProgressProps {
   currentSection: number; // 1-indexed
@@ -19,14 +11,14 @@ interface ResearchProgressProps {
 
 /**
  * Fixed bottom-right index that tracks which scene is currently active.
- * currentSection is driven by ResearchExperience's ScrollTrigger.onEnter
- * callbacks — no scroll listener lives here, this just renders state.
+ * currentSection is driven by ResearchExperience's IntersectionObserver —
+ * no scroll listener lives here, this just renders state.
  */
-export function ResearchProgress({ currentSection, total = 7 }: ResearchProgressProps) {
+export function ResearchProgress({ currentSection, total = 3 }: ResearchProgressProps) {
   const label = STAGE_LABELS[currentSection - 1] ?? STAGE_LABELS[0];
 
   return (
-    <div className="fixed bottom-8 right-8 z-40 flex flex-col items-end gap-2 pointer-events-none mix-blend-difference text-surface">
+    <div className="fixed bottom-8 right-8 z-40 hidden flex-col items-end gap-2 pointer-events-none mix-blend-difference text-surface lg:flex">
       <span className="font-mono text-[10px] tracking-[0.25em] uppercase opacity-80">
         {label}
       </span>

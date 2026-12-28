@@ -45,6 +45,7 @@ interface UserContextType {
   transactions: Transaction[];
   watchlist: WatchlistItem[];
   watchlistSymbols: Set<string>; // For O(1) lookups
+  balance: number;
   loading: boolean;
   error: string | null;
   login: (token: string, userData: User) => void;
@@ -64,6 +65,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [watchlistSymbols, setWatchlistSymbols] = useState<Set<string>>(new Set());
+  const [balance, setBalance] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,8 +83,8 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
     };
   };
 
-  const fetchUserData = useCallback(async (token: string) => {
-    setLoading(true);
+  const fetchUserData = useCallback(async (token: string, silent = false) => {
+    if (!silent) setLoading(true);
     try {
         const [portfolioRes, watchlistRes, transactionsRes] = await Promise.all([
             portfolioApi.getPortfolio(),
@@ -94,7 +96,10 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
         if (portfolioData.holdings) {
              setHoldings(portfolioData.holdings);
         } else if (Array.isArray(portfolioData)) {
-             setHoldings(portfolioData); 
+             setHoldings(portfolioData);
+        }
+        if (portfolioData.summary && typeof portfolioData.summary.balance === 'number') {
+             setBalance(portfolioData.summary.balance);
         }
 
         const watchlistData = watchlistRes.data || watchlistRes;
@@ -106,7 +111,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
     } catch (err: any) {
         console.error("Error fetching user data:", err);
     } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
     }
   }, []);
 
@@ -124,6 +129,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
     setHoldings([]);
     setWatchlist([]);
     setTransactions([]);
+    setBalance(0);
     router.push('/auth/login'); // Redirect to login page
   }, [router]);
 
@@ -147,7 +153,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
   const buyStock = async (symbol: string, quantity: number, price: number) => {
     try {
-      await portfolioApi.trade({ symbol, quantity, action: 'BUY', price });
+      await portfolioApi.trade({ symbol, quantity, side: 'BUY', price });
       await refreshData();
     } catch (err) {
       console.error(err);
@@ -157,7 +163,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
   const sellStock = async (symbol: string, quantity: number, price: number) => {
     try {
-      await portfolioApi.trade({ symbol, quantity, action: 'SELL', price });
+      await portfolioApi.trade({ symbol, quantity, side: 'SELL', price });
       await refreshData();
     } catch (err) {
       console.error(err);
@@ -167,7 +173,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshData = useCallback(async () => {
       const token = localStorage.getItem('token');
-      if (token) await fetchUserData(token);
+      if (token) await fetchUserData(token, true);
   }, [fetchUserData]);
 
   useEffect(() => {
@@ -195,6 +201,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
       transactions,
       watchlist,
       watchlistSymbols,
+      balance,
       loading,
       error,
       login,

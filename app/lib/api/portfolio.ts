@@ -20,7 +20,7 @@ export const portfolioApi = {
     });
   },
 
-  trade: async (payload: { symbol: string; quantity: number; action: 'BUY' | 'SELL'; type?: string; price?: number }) => {
+  trade: async (payload: { symbol: string; quantity: number; side: 'BUY' | 'SELL' | 'SHORT' | 'COVER'; price: number }) => {
     return fetchWithAuth(`${API_BASE_URL}/market/trade`, {
       method: 'POST',
       body: JSON.stringify(payload)

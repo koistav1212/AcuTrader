@@ -12,6 +12,7 @@ import { useHistoricalData } from "@/app/hooks/useHistoricalData";
 import { useResearchIntelligence } from "@/app/hooks/useResearchIntelligence";
 import ForecastChart from "./_components/ForecastChart";
 import PricePathChart from "./_components/PricePathChart";
+import StockOrderForm from "./_components/StockOrderForm";
 import dynamic from "next/dynamic";
 
 const PriceChart = dynamic(() => import("@/components/charts/PriceChart"), {
@@ -161,38 +162,50 @@ export default function StockDetail() {
         <FactItem label="Market Cap" value={s.marketCap || "-"} />
         <FactItem label="P/E Ratio" value={s.peRatio || "-"} />
         <FactItem label="EPS" value={s.eps ? `$${s.eps}` : "-"} />
-        <FactItem label="Div Yield" value={s.dividendYield || "-"} />
+        <FactItem label="Div Yield" value={s.dividendYield ? `${(s.dividendYield * 100).toFixed(2)}%` : "-"} />
         <FactItem label="Volume" value={s.volume || "-"} />
         <FactItem label="Sector" value={s.sector || "-"} truncate />
         <FactItem label="Industry" value={s.industry || "-"} truncate />
       </div>
 
-      {/* MAIN CHART */}
-      <div className="w-full flex flex-col border border-[var(--border)] bg-[var(--surface-solid)] rounded-md shadow-sm overflow-hidden p-4">
-        <div className="flex justify-end mb-4">
-          <div className="flex gap-1 bg-[var(--surface-muted)] p-1 rounded-md overflow-x-auto hide-scroll">
-            {timeframes.map((tf) => (
-              <button
-                key={tf}
-                onClick={() => setTimeframe(tf)}
-                className={`px-3 py-1 rounded text-[12px] font-mono font-bold transition-all shrink-0 ${
-                  timeframe === tf
-                    ? "bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-sm"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {tf}
-              </button>
-            ))}
+      {/* MAIN CHART + ORDER FORM */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 w-full flex flex-col border border-[var(--border)] bg-[var(--surface-solid)] rounded-md shadow-sm overflow-hidden p-4">
+          <div className="flex justify-end mb-4">
+            <div className="flex gap-1 bg-[var(--surface-muted)] p-1 rounded-md overflow-x-auto hide-scroll">
+              {timeframes.map((tf) => (
+                <button
+                  key={tf}
+                  onClick={() => setTimeframe(tf)}
+                  className={`px-3 py-1 rounded text-[12px] font-mono font-bold transition-all shrink-0 ${
+                    timeframe === tf
+                      ? "bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-sm"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {tf}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="w-full h-[450px] relative">
+            {isHistoryLoading && (
+              <div className="absolute inset-0 flex items-center justify-center bg-[var(--surface-solid)]/50 z-10">
+                <div className="animate-pulse flex items-center text-[var(--text-secondary)]">Loading chart...</div>
+              </div>
+            )}
+            <PriceChart data={chartData} color={chartColor} />
           </div>
         </div>
-        <div className="w-full h-[450px] relative">
-          {isHistoryLoading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-[var(--surface-solid)]/50 z-10">
-              <div className="animate-pulse flex items-center text-[var(--text-secondary)]">Loading chart...</div>
-            </div>
-          )}
-          <PriceChart data={chartData} color={chartColor} />
+
+        <div className="lg:col-span-1">
+          <StockOrderForm
+            symbol={s.symbol || symbol}
+            currentPrice={currentPrice}
+            logo={logoUrl}
+            name={s.name || s.instrument_name || s.symbol || symbol}
+            marketState="OPEN"
+          />
         </div>
       </div>
 
@@ -223,11 +236,11 @@ export default function StockDetail() {
         <MetricPanel title="Financial Strength">
            <MetricRow label="Revenue" value={s.revenue} />
            <MetricRow label="Net Income" value={s.netIncome} />
-           <MetricRow label="Profit Margin" value={s.profitMargin} />
-           <MetricRow label="Return on Equity" value={s.returnOnEquity} />
+           <MetricRow label="Profit Margin" value={typeof s.profitMargin === 'number' ? `${s.profitMargin.toFixed(2)}%` : s.profitMargin} />
+           <MetricRow label="Return on Equity" value={typeof s.returnOnEquity === 'number' ? `${(s.returnOnEquity * 100).toFixed(2)}%` : s.returnOnEquity} />
            <MetricRow label="Analyst Rating" value={s.analystRating} />
            <MetricRow label="Target Price" value={s.targetPrice} prefix="$" />
-           <MetricRow label="Earnings Date" value={s.earningsDate} />
+           <MetricRow label="Earnings Date" value={s.earningsDate ? new Date(s.earningsDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : s.earningsDate} />
         </MetricPanel>
       </div>
 

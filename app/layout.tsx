@@ -30,7 +30,7 @@ function LayoutContent({ children, isAuthPage }: { children: React.ReactNode, is
       {!isAuthPage && <DesktopNavbar />}
 
       {/* Main content */}
-      <main className={`flex-grow flex flex-col w-full max-w-full${isAuthPage ? ' h-screen p-0 overflow-x-hidden' : ''}`}>
+      <main className={`flex-grow flex flex-col w-full max-w-full${isAuthPage ? ' p-0 overflow-x-hidden' : ''}`}>
         {content}
       </main>
 
@@ -43,7 +43,7 @@ function LayoutContent({ children, isAuthPage }: { children: React.ReactNode, is
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isAuthPage = pathname === "/";
+  const isAuthPage = pathname === "/" || pathname.startsWith("/auth");
 
   return (
     <html lang="en" suppressHydrationWarning>

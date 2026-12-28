@@ -2,15 +2,7 @@
 
 import React from "react";
 
-const NAV_ITEMS = [
-  "INITIALIZATION",
-  "RAW SIGNAL",
-  "QUANTITATIVE",
-  "CORRELATION",
-  "SYNTHESIS",
-  "RESEARCH",
-  "THESIS",
-];
+const NAV_ITEMS = ["PROBLEM", "AGENTS", "ARCHITECTURE"];
 
 export function VerticalNav({ currentSection }: { currentSection: number }) {
   const handleScrollTo = (index: number) => {

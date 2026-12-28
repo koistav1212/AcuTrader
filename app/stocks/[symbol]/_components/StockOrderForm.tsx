@@ -14,7 +14,7 @@ interface StockOrderFormProps {
 }
 
 export default function StockOrderForm({ symbol, currentPrice, logo, name, marketState }: StockOrderFormProps) {
-  const { holdings, buyStock, sellStock, user } = useUser();
+  const { holdings, buyStock, sellStock, user, balance } = useUser();
   const [quantity, setQuantity] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<"buy" | "sell">("buy");
   const [loading, setLoading] = useState(false);
@@ -23,6 +23,8 @@ export default function StockOrderForm({ symbol, currentPrice, logo, name, marke
 
   const holding = holdings.find((h) => h.symbol === symbol);
   const ownedQuantity = holding ? holding.quantity : 0;
+  const estimatedTotal = quantity * currentPrice;
+  const insufficientFunds = activeTab === "buy" && estimatedTotal > balance;
 
   // Switch to buy tab if user doesn't own stock and tries to switch to sell
   const handleTabChange = (tab: "buy" | "sell") => {
@@ -44,6 +46,11 @@ export default function StockOrderForm({ symbol, currentPrice, logo, name, marke
 
     try {
       if (activeTab === "buy") {
+        if (insufficientFunds) {
+          setError(`Insufficient funds. Available cash: $${balance.toFixed(2)}`);
+          setLoading(false);
+          return;
+        }
         await buyStock(symbol, quantity, currentPrice);
         setSuccess(`Successfully bought ${quantity} share(s) of ${symbol}`);
       } else {
@@ -54,14 +61,14 @@ export default function StockOrderForm({ symbol, currentPrice, logo, name, marke
         }
         await sellStock(symbol, quantity, currentPrice);
         setSuccess(`Successfully sold ${quantity} share(s) of ${symbol}`);
-        
+
         // If sold all, switch to buy tab
         if (quantity === ownedQuantity) {
              setActiveTab("buy");
         }
       }
     } catch (err) {
-      setError("Transaction failed. Please try again.");
+      setError(err instanceof Error ? err.message : "Transaction failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -114,8 +121,10 @@ export default function StockOrderForm({ symbol, currentPrice, logo, name, marke
         <div>
            <div className="flex justify-between mb-1">
             <label className="text-sm font-medium text-[var(--text-secondary)]">Quantity</label>
-            {activeTab === "sell" && (
+            {activeTab === "sell" ? (
                 <span className="text-xs text-[var(--text-secondary)]">Available: {ownedQuantity}</span>
+            ) : (
+                <span className="text-xs text-[var(--text-secondary)]">Cash: ${balance.toFixed(2)}</span>
             )}
            </div>
           <input
@@ -130,7 +139,7 @@ export default function StockOrderForm({ symbol, currentPrice, logo, name, marke
 
         <div className="flex justify-between items-center py-2 border-t border-b border-[var(--border)] border-dashed">
           <span className="text-sm text-[var(--text-secondary)]">Estimated Total</span>
-          <span className="text-lg font-bold text-[var(--text)]">${total}</span>
+          <span className={cn("text-lg font-bold", insufficientFunds ? "text-red-500" : "text-[var(--text)]")}>${total}</span>
         </div>
 
         {error && <div className="text-sm text-red-500">{error}</div>}
@@ -138,7 +147,7 @@ export default function StockOrderForm({ symbol, currentPrice, logo, name, marke
 
         <button
           type="submit"
-          disabled={loading || (activeTab === "buy" && isMarketClosed)}
+          disabled={loading || (activeTab === "buy" && isMarketClosed) || insufficientFunds}
           className={cn(
             "w-full py-3 rounded-xl font-bold text-white transition-all transform active:scale-[0.98]",
             activeTab === "buy"
@@ -146,7 +155,8 @@ export default function StockOrderForm({ symbol, currentPrice, logo, name, marke
                     ? "bg-gray-500 cursor-not-allowed" 
                     : "bg-[var(--accent)] hover:opacity-90 shadow-lg shadow-blue-500/20"
                 : "bg-red-500 hover:opacity-90 shadow-lg shadow-red-500/20",
-            loading && "opacity-70 cursor-wait"
+            loading && "opacity-70 cursor-wait",
+            insufficientFunds && "opacity-50 cursor-not-allowed"
           )}
         >
           {loading ? (
@@ -154,6 +164,8 @@ export default function StockOrderForm({ symbol, currentPrice, logo, name, marke
                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"/>
                Processing...
              </span>
+          ) : insufficientFunds ? (
+            "Insufficient Funds"
           ) : (
             activeTab === "buy" && isMarketClosed ? "Market Closed" : `${activeTab === "buy" ? "Buy" : "Sell"} ${symbol}`
           )}

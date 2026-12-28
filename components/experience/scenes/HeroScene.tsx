@@ -1,27 +1,55 @@
 "use client";
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import { CinematicScene } from "../components/CinematicScene";
 import { DepthLayer } from "../components/DepthLayer";
+import { ScrambleWord } from "../components/ScrambleWord";
 
-type BadgeVariant = "pill" | "data" | "alert" | "feature";
+gsap.registerPlugin(ScrollTrigger);
 
-type BadgeProps = {
-  x: string;
-  y: string;
-  text: string;
-  value?: string;
-  supporting?: string;
-  opacity?: number;
-  blur?: number;
-  scale?: number;
-  variant?: BadgeVariant;
-  accent?: "blue" | "green" | "orange" | "red" | "purple";
-};
+const PAIN_WORDS = ["NOISE", "RUMOR", "DELAY", "GUESSWORK"];
 
 export function HeroScene() {
   const sceneRef = useRef<HTMLDivElement>(null);
+  const copyRef = useRef<HTMLParagraphElement>(null);
+  const [wordIndex, setWordIndex] = useState(0);
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const section = sceneRef.current?.closest("section");
+    if (!section) return;
+
+    const ctx = gsap.context(() => {
+      if (copyRef.current) {
+        gsap.fromTo(
+          copyRef.current,
+          { opacity: 0, y: 16 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.8,
+            ease: "power2.out",
+            scrollTrigger: { trigger: section, start: "top 70%" },
+          }
+        );
+      }
+
+      if (prefersReducedMotion) return;
+
+      let i = 0;
+      const id = window.setInterval(() => {
+        i = (i + 1) % PAIN_WORDS.length;
+        setWordIndex(i);
+      }, 1400);
+
+      return () => window.clearInterval(id);
+    }, section);
+
+    return () => ctx.revert();
+  }, []);
 
   return (
     <CinematicScene
@@ -29,6 +57,17 @@ export function HeroScene() {
       image="/assests/img1.png"
       position="right"
       title="MARKETS DON'T LACK DATA."
+      titleNode={
+        <>
+          FROM <ScrambleWord word={PAIN_WORDS[wordIndex]} className="text-accent" /> TO SIGNAL.
+        </>
+      }
+      afterTitle={
+        <p ref={copyRef} className="mt-6 max-w-md font-sans text-base text-muted opacity-0">
+          Thousands of feeds, headlines and ticks arrive every second. Almost none of it is a reason
+          to act. AcuTrader is built to find the signal and tell you why it matters.
+        </p>
+      }
       fullBleedImage
     >
       <div
@@ -78,207 +117,7 @@ export function HeroScene() {
             />
           </svg>
         </DepthLayer>
-
-        {/* =====================================================
-            INTERACTIVE FLOATING MARKET SIGNALS
-        ====================================================== */}
-
-        <DepthLayer
-          depth="context"
-          className="
-            absolute
-            inset-0
-            pointer-events-auto
-          "
-        >
-          {/* BACKGROUND BADGES (Muted / Blurred) */}
-          <Badge x="10%" y="58%" text="RATE DECISION" opacity={0.45} blur={1.5} scale={0.88} variant="data" accent="orange" value="4.75%" supporting="Unchanged" />
-          <Badge x="22%" y="86%" text="MERGER RUMOR" opacity={0.45} blur={1.5} scale={0.88} variant="alert" accent="purple" value="Vol. +200%" supporting="Unconfirmed source" />
-          <Badge x="85%" y="80%" text="OIL FUTURES" opacity={0.45} blur={1.5} scale={0.88} variant="pill" accent="purple" />
-
-          {/* FOREGROUND BADGES (Vivid / Clear) */}
-          <Badge x="80%" y="20%" text="CEO INTERVIEW" opacity={1} blur={0} variant="alert" accent="orange" value="Live" supporting="Discussing Q3 guidance" />
-          <Badge x="86%" y="30%" text="EARNINGS BEAT" opacity={1} blur={0} variant="alert" accent="green" value="+$0.15" supporting="Market reacted positively" />
-          <Badge x="55%" y="39%" text="BREAKING NEWS" opacity={1} blur={0} variant="feature" accent="red" value="Market Risk" supporting="Major bank reports unexpected losses" />
-          <Badge x="82%" y="64%" text="SOCIAL TREND" opacity={1} blur={0} variant="data" accent="purple" value="AI Surge" supporting="Trending globally" />
-          <Badge x="92%" y="70%" text="RISK ON" opacity={1} blur={0} variant="pill" accent="green" />
-          <Badge x="14%" y="70%" text="POLITICAL RISK" opacity={1} blur={0} variant="pill" accent="red" />
-          <Badge x="18%" y="76%" text="FED OUTLOOK" opacity={1} blur={0} variant="data" accent="blue" value="Neutral" supporting="Priced in 2 cuts" />
-          <Badge x="30%" y="92%" text="BOND YIELDS" opacity={1} blur={0} variant="pill" accent="orange" />
-          <Badge x="40%" y="68%" text="PRICE DROP" opacity={1} blur={0} variant="alert" accent="red" value="-12.4%" supporting="Below 50d moving average" />
-          <Badge x="52%" y="82%" text="MACRO DATA" opacity={1} blur={0} variant="data" accent="blue" value="2.1%" supporting="GDP Growth" />
-          <Badge x="68%" y="72%" text="EPS ABOVE ESTIMATE" opacity={1} blur={0} variant="feature" accent="green" value="+$1.2B" supporting="Revenue above estimates" />
-          <Badge x="65%" y="88%" text="VOLUME SPIKE" opacity={1} blur={0} variant="feature" accent="orange" value="+245%" supporting="Institutional block trades" />
-        </DepthLayer>
-
-        {/* =====================================================
-            TITLE PARALLAX TARGET
-        ====================================================== */}
-
-        <div
-          className="
-            hero-title
-            absolute
-            inset-0
-            pointer-events-none
-          "
-        />
       </div>
     </CinematicScene>
-  );
-}
-
-/* =========================================================
-   BADGE COMPONENT
-========================================================= */
-
-function Badge({
-  x,
-  y,
-  text,
-  value,
-  supporting,
-  opacity = 1,
-  blur = 0,
-  scale = 1,
-  variant = "pill",
-  accent = "blue",
-}: BadgeProps) {
-  // --- PALETTES ---
-  const ACCENTS = {
-    green: {
-      background: "linear-gradient(135deg, rgba(0, 255, 136, 0.20), rgba(0, 45, 24, 0.82))",
-      border: "rgba(0, 255, 136, 0.75)",
-      glow: "0 0 12px rgba(0,255,136,0.45), 0 0 35px rgba(0,255,136,0.22)",
-      primary: "#36FF9A",
-      secondary: "#A7FFD2"
-    },
-    red: {
-      background: "linear-gradient(135deg, rgba(255, 45, 55, 0.22), rgba(55, 5, 8, 0.88))",
-      border: "rgba(255, 65, 75, 0.80)",
-      glow: "0 0 14px rgba(255,45,55,0.50), 0 0 40px rgba(255,45,55,0.22)",
-      primary: "#FF4D5A",
-      secondary: "#FFB3B8"
-    },
-    blue: {
-      background: "linear-gradient(135deg, rgba(45, 130, 255, 0.20), rgba(5, 20, 55, 0.88))",
-      border: "rgba(75, 150, 255, 0.75)",
-      glow: "0 0 12px rgba(45,130,255,0.45), 0 0 35px rgba(45,130,255,0.18)",
-      primary: "#55A6FF",
-      secondary: "#B8D9FF"
-    },
-    purple: {
-      background: "linear-gradient(135deg, rgba(175, 80, 255, 0.22), rgba(45, 8, 70, 0.88))",
-      border: "rgba(190, 100, 255, 0.80)",
-      glow: "0 0 14px rgba(175,80,255,0.50), 0 0 40px rgba(175,80,255,0.20)",
-      primary: "#C176FF",
-      secondary: "#E2C7FF"
-    },
-    orange: {
-      background: "linear-gradient(135deg, rgba(255, 125, 20, 0.22), rgba(70, 25, 0, 0.88))",
-      border: "rgba(255, 140, 35, 0.85)",
-      glow: "0 0 14px rgba(255,125,20,0.55), 0 0 42px rgba(255,125,20,0.22)",
-      primary: "#FF982F",
-      secondary: "#FFD0A0"
-    }
-  };
-
-  const theme = ACCENTS[accent];
-
-  // --- VARIANTS ---
-  const variantStyles = {
-    pill: {
-      container: "rounded-full px-[18px] py-[10px]",
-      valueSize: "text-[20px]"
-    },
-    data: {
-      container: "w-[180px] min-h-[82px] rounded-[10px] p-[16px]",
-      valueSize: "text-[20px]"
-    },
-    alert: {
-      container: "w-[220px] min-h-[130px] rounded-[14px] p-[20px]",
-      valueSize: "text-[20px]"
-    },
-    feature: {
-      container: "w-[250px] min-h-[150px] rounded-[16px] p-[24px]",
-      valueSize: "text-[26px]"
-    }
-  };
-
-  const activeVariant = variantStyles[variant];
-
-  // Provide initial scale and blur values for GSAP targeting via datasets
-  return (
-    <div
-      className={`noise-badge absolute select-none will-change-transform border backdrop-blur-[14px] flex flex-col justify-between ${activeVariant.container}`}
-      data-opacity={opacity}
-      data-scale={scale}
-      data-blur={blur}
-      style={{
-        left: x,
-        top: y,
-        transform: `translate(-50%, -50%) scale(${scale})`,
-        opacity: opacity,
-        filter: blur > 0 ? `blur(${blur}px)` : 'none',
-        background: theme.background,
-        borderColor: theme.border,
-        boxShadow: theme.glow,
-      }}
-    >
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2">
-          {variant !== "pill" && (
-            <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: theme.primary, opacity: 0.8 }}
-            />
-          )}
-          <span
-            className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
-            style={{ color: theme.secondary }}
-          >
-            {text}
-          </span>
-          {variant === "pill" && value && (
-            <span
-              className="font-mono text-[11px] font-bold ml-1"
-              style={{ color: theme.primary }}
-            >
-              {value}
-            </span>
-          )}
-        </div>
-
-        {variant !== "pill" && value && (
-          <div
-            className={`font-mono font-medium leading-[1] tracking-[-0.02em] ${activeVariant.valueSize}`}
-            style={{ color: theme.primary }}
-          >
-            {value}
-          </div>
-        )}
-
-        {supporting && (
-          <div
-            className="text-[11px] leading-[1.4] opacity-75 mt-1"
-            style={{ color: theme.secondary }}
-          >
-            {supporting}
-          </div>
-        )}
-      </div>
-
-      {variant === "feature" && (
-        <div className="mt-4 flex h-8 items-end gap-[3px] opacity-80">
-          {[35, 55, 40, 80, 60, 90, 72, 100].map((h, i) => (
-            <div
-              key={i}
-              className="w-full"
-              style={{ height: `${h}%`, backgroundColor: theme.primary }}
-            />
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

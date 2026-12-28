@@ -42,9 +42,26 @@ export default function PortfolioPage() {
   const totalValue = summary ? `$${summary.equity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—";
   const unrealizedPnl = summary ? summary.unrealizedPnl : 0;
   const dayPnl = summary ? summary.dayPnl : 0;
-  const equity = summary?.equity || 1;
-  const dayPnlPercent = (dayPnl / (equity - dayPnl)) * 100 || 0;
-  const totalReturnPercent = (unrealizedPnl / (equity - unrealizedPnl)) * 100 || 0;
+  const dayPnlPercent = summary?.dayPnlPercent ?? 0;
+  const totalPnl = summary?.totalPnl ?? 0;
+  const totalReturnPercent = summary?.totalReturnPercent ?? 0;
+
+  const fmt = (n: number | undefined) =>
+    `$${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const metrics = summary
+    ? [
+        { label: "Available Cash", value: fmt(summary.balance) },
+        { label: "Buying Power", value: fmt(summary.buyingPower) },
+        { label: "Invested Amount", value: fmt(summary.investedAmount) },
+        { label: "Market Value", value: fmt(summary.marketValue) },
+        { label: "Initial Capital", value: fmt(summary.initialCapital) },
+        { label: "Active Positions", value: String(summary.activePositions ?? holdings.length) },
+        { label: "Day Exposure", value: `${(summary.dayExposure ?? 0).toFixed(2)}%` },
+        { label: "Realized P&L", value: fmt(summary.realizedPnl), negative: (summary.realizedPnl ?? 0) < 0 },
+        { label: "Unrealized P&L", value: fmt(summary.unrealizedPnl), negative: (summary.unrealizedPnl ?? 0) < 0 },
+      ]
+    : [];
 
   return (
     <main className="min-h-screen">
@@ -77,15 +94,15 @@ export default function PortfolioPage() {
       {/* KPI STRIP */}
       <section className="grid grid-cols-1 gap-px bg-[var(--border)] md:grid-cols-3 border-b border-[var(--border)]">
         <MetricCard
-          label="Total Return"
-          value={`${unrealizedPnl >= 0 ? "+" : ""}$${Math.abs(unrealizedPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-          change={`${unrealizedPnl >= 0 ? "+" : ""}${totalReturnPercent.toFixed(2)}%`}
-          accent={unrealizedPnl >= 0 ? "green" : "red"}
-          description="Total unrealized profit and loss across all open positions."
+          label="Total P&L"
+          value={`${totalPnl >= 0 ? "+" : ""}$${Math.abs(totalPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+          change={`${totalPnl >= 0 ? "+" : ""}${totalReturnPercent.toFixed(2)}%`}
+          accent={totalPnl >= 0 ? "green" : "red"}
+          description="Current portfolio value minus initial capital, as total return."
         />
 
         <MetricCard
-          label="Session Return"
+          label="Today's P&L"
           value={`${dayPnl >= 0 ? "+" : ""}$${Math.abs(dayPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           change={`${dayPnl >= 0 ? "+" : ""}${dayPnlPercent.toFixed(2)}%`}
           accent={dayPnl >= 0 ? "blue" : "red"}
@@ -93,12 +110,26 @@ export default function PortfolioPage() {
         />
 
         <MetricCard
-          label="Risk Profile"
-          value="MODERATE"
-          accent="orange"
-          description="Aggregated risk assessment based on sector exposure and volatility."
+          label="Unrealized P&L"
+          value={`${unrealizedPnl >= 0 ? "+" : ""}$${Math.abs(unrealizedPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+          accent={unrealizedPnl >= 0 ? "green" : "red"}
+          description="Total unrealized profit and loss across all open positions."
         />
       </section>
+
+      {/* DETAILED METRICS */}
+      {summary && (
+        <section className="grid grid-cols-2 gap-px bg-[var(--border)] md:grid-cols-3 lg:grid-cols-5 border-b border-[var(--border)]">
+          {metrics.map((m) => (
+            <div key={m.label} className="bg-[var(--surface-solid)] p-4 md:p-5">
+              <p className="metadata-label text-[var(--text-muted)]">{m.label}</p>
+              <p className={`mt-2 font-mono text-[18px] md:text-[20px] font-semibold ${m.negative ? "text-[var(--negative)]" : "text-[var(--text-primary)]"}`}>
+                {m.value}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* EXISTING POSITIONS */}
       <section className="p-6 md:p-10">

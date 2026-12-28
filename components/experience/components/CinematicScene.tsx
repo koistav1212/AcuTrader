@@ -8,6 +8,10 @@ interface CinematicSceneProps {
   image: string;
   position: "left" | "center" | "right";
   title: string;
+  /** Replaces the plain title text with custom markup (e.g. a scramble effect) while keeping the same layout slot. */
+  titleNode?: React.ReactNode;
+  /** Rendered directly below the title, in the same text column. */
+  afterTitle?: React.ReactNode;
   /** Use for scene artwork that should extend to every edge of the viewport. */
   fullBleedImage?: boolean;
   children?: React.ReactNode;
@@ -19,6 +23,8 @@ export function CinematicScene({
   image,
   position,
   title,
+  titleNode,
+  afterTitle,
   fullBleedImage = false,
   children,
   id,
@@ -75,13 +81,17 @@ export function CinematicScene({
 
       {/* Z-30 Typography Layer */}
       <div className="absolute inset-0 z-30 pointer-events-none flex items-center justify-center">
-        <div ref={titleRef} className="absolute left-[15%] top-[15%] max-w-4xl">
+        <div
+          ref={titleRef}
+          className="absolute left-[15%] top-[15%] max-w-4xl -ml-6 -mt-5 rounded-sm bg-bg/80 p-6 shadow-sm backdrop-blur-md lg:max-w-xl"
+        >
           <p className="font-mono text-[10px] tracking-[0.2em] text-accent uppercase mb-4">
             0{index} / ACUTRADER
           </p>
           <h2 className="font-serif text-5xl md:text-7xl leading-[1.1] tracking-tight text-text">
-            {title}
+            {titleNode ?? title}
           </h2>
+          {afterTitle}
         </div>
       </div>
 

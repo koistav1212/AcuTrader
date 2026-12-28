@@ -1,30 +1,53 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { VerticalNav } from "./components/VerticalNav";
 import { ResearchProgress } from "./components/ResearchProgress";
-import { OpenPlatformButton } from "@/components/auth/OpenPlatformButton";
-
+import { useLenisScroll } from "./lib/useLenisScroll";
 
 import { useRouter } from "next/navigation";
 import { useUser } from "@/app/context/UserContext";
 import { HeroScene } from "./scenes/HeroScene";
-import { SignalScene } from "./scenes/SignalScene";
-import { MeasurementScene } from "./scenes/MeasurementScene";
-import { CorrelationScene } from "./scenes/CorrelationScene";
-import { SynthesisScene } from "./scenes/SynthesisScene";
 import { ResearchPipelineScene } from "./scenes/ResearchPipelineScene";
-import { ThesisScene } from "./scenes/ThesisScene";
+import { ArchitectureScene } from "./scenes/ArchitectureScene";
+import { ArchitectureDetail } from "./sections/ArchitectureDetail";
+
+const SECTION_IDS = ["scene-0", "scene-1", "scene-2"];
 
 export function ResearchExperience() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [currentSection, setCurrentSection] = useState(1);
   const router = useRouter();
   const { user, loading } = useUser();
-  // ScrollTrigger temporarily removed for pure CSS rendering test.
+
+  useLenisScroll();
+
   useEffect(() => {
-    // We could implement an IntersectionObserver here later if needed,
-    // but for now, we just let it sit at section 1.
+    const sections = SECTION_IDS.map((id) => document.getElementById(id)).filter(
+      (el): el is HTMLElement => !!el
+    );
+    if (!sections.length) return;
+
+    // Section-boundary scroll tracking (not IntersectionObserver): the Architecture
+    // section is now taller than one viewport, so ratio-based intersection doesn't
+    // reliably identify "which section is active" — comparing each section's top
+    // edge against the viewport midpoint does, regardless of its height.
+    const updateActiveSection = () => {
+      const midpoint = window.innerHeight / 2;
+      let active = 1;
+      sections.forEach((section, i) => {
+        if (section.getBoundingClientRect().top <= midpoint) active = i + 1;
+      });
+      setCurrentSection(active);
+    };
+
+    updateActiveSection();
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    window.addEventListener("resize", updateActiveSection);
+    return () => {
+      window.removeEventListener("scroll", updateActiveSection);
+      window.removeEventListener("resize", updateActiveSection);
+    };
   }, []);
 
   const handleOpenPlatform = () => {
@@ -36,6 +59,11 @@ export function ResearchExperience() {
     }
 
     router.push("/dashboard");
+  };
+
+  const scrollToSection = (id: string) => {
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
   };
 
   return (
@@ -51,51 +79,48 @@ export function ResearchExperience() {
         </div>
 
         <div className="hidden md:flex items-center gap-8 text-[10px] font-mono tracking-widest pointer-events-auto">
-          <button onClick={() => document.getElementById('scene-0')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="cursor-pointer hover:opacity-70 transition-opacity">PLATFORM</button>
-          <button onClick={() => document.getElementById('scene-2')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="cursor-pointer hover:opacity-70 transition-opacity">RESEARCH ENGINE</button>
-          <button onClick={() => document.getElementById('scene-3')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="cursor-pointer hover:opacity-70 transition-opacity">ARCHITECTURE</button>
-          <button onClick={() => document.getElementById('scene-4')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="cursor-pointer hover:opacity-70 transition-opacity">METHODOLOGY</button>
-          <button onClick={() => document.getElementById('scene-6')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="cursor-pointer hover:opacity-70 transition-opacity text-accent">RESULTS</button>
+          <button onClick={() => scrollToSection("scene-0")} className="cursor-pointer hover:opacity-70 transition-opacity">PROBLEM</button>
+          <button onClick={() => scrollToSection("scene-1")} className="cursor-pointer hover:opacity-70 transition-opacity">AGENTS</button>
+          <button onClick={() => scrollToSection("scene-2")} className="cursor-pointer hover:opacity-70 transition-opacity text-accent">ARCHITECTURE</button>
         </div>
 
         <div className="pointer-events-auto">
-            <button
-      onClick={handleOpenPlatform}
-      className="
-        group
-        bg-[var(--text-primary)]
-        px-7 py-3
-        font-mono text-[10px]
-        tracking-[0.18em]
-        text-[var(--surface-solid)]
-        transition-all duration-300
-        hover:bg-[var(--accent)]
-        hover:-translate-y-[1px]
-      "
-    >
-      OPEN PLATFORM
-      <span className="ml-2 inline-block transition-transform group-hover:translate-x-1">
-        →
-      </span>
-    </button>
+          <button
+            onClick={handleOpenPlatform}
+            className="
+              group
+              bg-[var(--text-primary)]
+              px-7 py-3
+              font-mono text-[10px]
+              tracking-[0.18em]
+              text-[var(--surface-solid)]
+              transition-all duration-300
+              hover:bg-[var(--accent)]
+              hover:-translate-y-[1px]
+            "
+          >
+            OPEN PLATFORM
+            <span className="ml-2 inline-block transition-transform group-hover:translate-x-1">
+              →
+            </span>
+          </button>
         </div>
       </nav>
 
       {/* Persistent Left Navigation */}
       <VerticalNav currentSection={currentSection} />
 
-      {/* Sticky bottom-right progress / narrative label (spec section 8) */}
-      <ResearchProgress currentSection={currentSection} total={7} />
+      {/* Sticky bottom-right progress / narrative label */}
+      <ResearchProgress currentSection={currentSection} total={3} />
 
       {/* The Continuous Cinematic Narrative */}
       <div className="relative z-10 w-full flex flex-col">
         <div id="scene-0"><HeroScene /></div>
-        <div id="scene-1"><SignalScene /></div>
-        <div id="scene-2"><MeasurementScene /></div>
-        <div id="scene-3"><CorrelationScene /></div>
-        <div id="scene-4"><SynthesisScene /></div>
-        <div id="scene-5"><ResearchPipelineScene /></div>
-        <div id="scene-6"><ThesisScene /></div>
+        <div id="scene-1"><ResearchPipelineScene /></div>
+        <div id="scene-2">
+          <ArchitectureScene onOpenPlatform={handleOpenPlatform} />
+          <ArchitectureDetail onOpenPlatform={handleOpenPlatform} />
+        </div>
       </div>
     </div>
   );

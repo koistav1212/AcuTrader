@@ -64,12 +64,12 @@ export function MetricCard({
           )}
         </div>
 
-        <div className="mt-4 flex items-end justify-between">
-          <span className="kpi-value">
+        <div className="mt-4 flex items-end justify-between gap-3">
+          <span className="kpi-value min-w-0 truncate">
             {value}
           </span>
 
-          <span className="metadata-label text-[var(--text-muted)]">
+          <span className="metadata-label shrink-0 whitespace-nowrap text-[var(--text-muted)]">
             {expanded ? "CLOSE −" : "DETAILS +"}
           </span>
         </div>

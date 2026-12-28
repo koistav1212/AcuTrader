@@ -3,8 +3,18 @@ export interface PortfolioSummary {
   equity: number;
   balance: number; // Available Cash
   unrealizedPnl: number;
+  realizedPnl: number;
   dayPnl: number;
+  dayPnlPercent: number;
   cash: number;
+  initialCapital: number;
+  totalPnl: number;
+  totalReturnPercent: number;
+  investedAmount: number;
+  marketValue: number;
+  buyingPower: number;
+  dayExposure: number;
+  activePositions: number;
 }
 
 export interface Holding {
