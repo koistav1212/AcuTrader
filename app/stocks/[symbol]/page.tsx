@@ -13,6 +13,8 @@ import { useResearchIntelligence } from "@/app/hooks/useResearchIntelligence";
 import ForecastChart from "./_components/ForecastChart";
 import PricePathChart from "./_components/PricePathChart";
 import StockOrderForm from "./_components/StockOrderForm";
+import AgentTracePanel from "./_components/AgentTracePanel";
+import TechnicalPanel from "./_components/TechnicalPanel";
 import dynamic from "next/dynamic";
 
 const PriceChart = dynamic(() => import("@/components/charts/PriceChart"), {
@@ -32,6 +34,8 @@ export default function StockDetail() {
   const { data: searchResults, isLoading: isSearchLoading } = useMarketSearch(symbol);
   const { data: quoteData, isLoading: isQuoteLoading } = useMarketQuote(symbol);
   const { data: historicalData, isLoading: isHistoryLoading } = useHistoricalData(symbol, timeframe, "1d");
+  // Fixed 1Y daily history for the technical panel, independent of the chart's selected timeframe.
+  const { data: technicalHistory } = useHistoricalData(symbol, "1Y", "1d");
   const { data: researchData, isLoading: isResearchLoading } = useResearchIntelligence(symbol);
 
   const chartData = useMemo(() => {
@@ -244,14 +248,20 @@ export default function StockDetail() {
         </MetricPanel>
       </div>
 
+      {/* TECHNICAL ANALYSIS */}
+      <TechnicalPanel bars={technicalHistory as any} />
+
       {/* RESEARCH INTELLIGENCE */}
-      <ResearchIntelligenceSection 
+      <ResearchIntelligenceSection
         symbol={s.symbol || symbol} 
         companyName={s.name || s.instrument_name} 
         currentPrice={currentPrice} 
         data={researchData} 
-        isLoading={isResearchLoading} 
+        isLoading={isResearchLoading}
       />
+
+      {/* AGENT TRACE: live classic /ask graph and multi-agent research desk */}
+      <AgentTracePanel symbol={s.symbol || symbol} />
 
     </div>
   );
