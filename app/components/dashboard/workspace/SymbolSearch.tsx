@@ -72,7 +72,7 @@ export function SymbolSearch({
       // For now we'll do a direct fetch if marketApi doesn't have it or we'll assume it exists
       // The instruction asks for GET /api/market/search?query=:query&exchanges=NASDAQ,NYSE
       // So we will use fetch.
-      const url = `http://localhost:4000/api/market/search?q=${encodeURIComponent(searchQuery)}`;
+      const url = `${process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api"}/market/search?q=${encodeURIComponent(searchQuery)}`;
       const response = await fetch(url);
       if (!response.ok) throw new Error("Search request failed");
       const data = await response.json();

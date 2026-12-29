@@ -10,7 +10,7 @@ export async function GET(
 
   try {
     // The user's backend server
-    const backendUrl = `http://localhost:4000/api/market/historical/${symbol}?period=${period}`;
+    const backendUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000/api"}/market/historical/${symbol}?period=${period}`;
     console.log(`Forwarding request to: ${backendUrl}`);
 
     const res = await fetch(backendUrl, {
